@@ -28,8 +28,23 @@ if (! function_exists('generate_token')) {
             throw new RuntimeException('ENCRYPTION_KEY must be defined for token generation');
         }
 
-        // Get ignored query string from userdata
-        $userIgnored = get_userdata('__ignored_query_string');
+        // Resolve path using realpath logic
+        $parts = explode('/', $path ?? '');
+        $resolved = [];
+
+        foreach ($parts as $part) {
+            if ('..' === $part && count($resolved) > 0) {
+                array_pop($resolved);
+            } elseif ('.' !== $part && '' !== $part && '..' !== $part) {
+                $resolved[] = $part;
+            }
+        }
+
+        // Normalized path
+        $normalizedPath = implode('/', $resolved);
+
+        // Get ignored query string registered by the controller that owns the target path
+        $userIgnored = ignored_query_string($normalizedPath);
 
         // Default ignored params
         $defaultIgnored = ['aksara', 'q', 'page', 'limit', 'order', 'column', 'sort'];
@@ -66,21 +81,6 @@ if (! function_exists('generate_token')) {
             }));
         }
 
-        // Resolve path using realpath logic
-        $parts = explode('/', $path ?? '');
-        $resolved = [];
-
-        foreach ($parts as $part) {
-            if ('..' === $part && count($resolved) > 0) {
-                array_pop($resolved);
-            } elseif ('.' !== $part && '' !== $part && '..' !== $part) {
-                $resolved[] = $part;
-            }
-        }
-
-        // Normalized path
-        $normalizedPath = implode('/', $resolved);
-
         // Get session identifier
         $sessionId = get_userdata('session_generated') ?? '';
 
@@ -105,6 +105,67 @@ if (! function_exists('generate_token')) {
 
         // Return last 12 characters as token
         return substr($hmac, -12);
+    }
+}
+
+if (! function_exists('controller_path')) {
+    /**
+     * Get the route path of the running controller, e.g.
+     * Aksara\Modules\CMS\Controllers\Blogs\Blogs => cms/blogs
+     */
+    function controller_path(): string
+    {
+        $slug = strtolower(str_replace('\\', '/', service('router')->controllerName()));
+        $slug = preg_replace(['/\/aksara\/modules\//', '/\/modules\//', '/\/controllers\//'], ['', '', '/'], $slug, 1);
+
+        $finalSlug = [];
+        $previousSegment = null;
+
+        foreach (explode('/', $slug ?? '') as $val) {
+            if ($val != $previousSegment) {
+                $finalSlug[] = $val;
+            }
+
+            $previousSegment = $val;
+        }
+
+        return implode('/', $finalSlug);
+    }
+}
+
+if (! function_exists('ignored_query_string')) {
+    /**
+     * Get the ignored query string keys registered by the controller that
+     * owns the given path (longest matching controller path wins), so the
+     * token of a link is signed with the same keys its target validates with.
+     */
+    function ignored_query_string(string $path): ?string
+    {
+        $registry = get_userdata('__ignored_query_string');
+
+        // Legacy single value (shared by every page) is ignored
+        if (! is_array($registry)) {
+            return null;
+        }
+
+        $path = strtolower(trim($path, '/'));
+        $matched = null;
+        $keys = null;
+
+        foreach ($registry as $owner => $ignored) {
+            $owner = strtolower(trim((string) $owner, '/'));
+
+            if ('' === $owner || ($path !== $owner && ! str_starts_with($path, $owner . '/'))) {
+                continue;
+            }
+
+            if (null === $matched || strlen($owner) > strlen($matched)) {
+                $matched = $owner;
+                $keys = $ignored;
+            }
+        }
+
+        return $keys;
     }
 }
 

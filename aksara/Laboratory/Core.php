@@ -315,6 +315,9 @@ abstract class Core extends Controller
      *
      * These parameters will be excluded when building URLs to ensure
      * consistent URL structure across requests.
+     *
+     * Ignored parameters are NOT protected by the query string token, so the
+     * controller must validate the user's access to their values itself.
      */
     protected function ignoreQueryString(array|string $keys): static
     {
@@ -322,8 +325,17 @@ abstract class Core extends Controller
             $keys = implode(',', $keys);
         }
 
-        // Store ignored query string keys in user session
-        set_userdata('__ignored_query_string', $keys);
+        // Store ignored query string keys in user session, scoped to this
+        // controller so other pages can't overwrite it
+        $registry = get_userdata('__ignored_query_string');
+
+        if (! is_array($registry)) {
+            $registry = [];
+        }
+
+        $registry[controller_path()] = $keys;
+
+        set_userdata('__ignored_query_string', $registry);
 
         return $this;
     }
@@ -2058,8 +2070,9 @@ abstract class Core extends Controller
                 $expectedToken = generate_token(uri_string(), $queryParams);
                 $submittedToken = $this->request->getGet('aksara');
 
-                // Token comparison
-                if (! hash_equals((string) $expectedToken, (string) $submittedToken)) {
+                // Token comparison, skipped when every submitted param is ignored
+                // by this page (nothing left for the token to protect)
+                if ('' !== (string) $expectedToken && ! hash_equals((string) $expectedToken, (string) $submittedToken)) {
                     // Token didn't match
                     return throw_exception(403, phrase('The submitted token has expired or the request is made from a restricted source.'));
                 }
