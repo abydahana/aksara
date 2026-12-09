@@ -173,23 +173,7 @@ if (! function_exists('go_to')) {
             $params = [];
         }
 
-        $slug = strtolower(str_replace('\\', '/', service('router')->controllerName()));
-        $slug = preg_replace(['/\/aksara\/modules\//', '/\/modules\//', '/\/controllers\//'], ['', '', '/'], $slug, 1);
-
-        $destructure = explode('/', $slug ?? '');
-
-        $finalSlug = [];
-        $previousSegment = null;
-
-        foreach ($destructure as $key => $val) {
-            if ($val != $previousSegment) {
-                $finalSlug[] = $val;
-            }
-
-            $previousSegment = $val;
-        }
-
-        $finalSlug = implode('/', $finalSlug);
+        $finalSlug = controller_path();
         $params = array_merge(service('request')->getGet(), $params);
 
         if (! empty($params)) {
