@@ -3,7 +3,7 @@ name: Aksara
 on:
   push:
     branches: ["main"]
-  pull_request_target:
+  pull_request:
     branches: ["main"]
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4.2.2
       with:
-        ref: ${{ github.event.pull_request.head.sha || github.ref }}
+        fetch-depth: 0
 
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
@@ -34,6 +34,10 @@ jobs:
 
     - name: Install NPM Dependencies
       run: npm install
+
+    - name: Use Official CS Fixer Rules from Base Branch
+      if: github.event_name == 'pull_request'
+      run: git checkout "origin/${{ github.base_ref }}" -- .php-cs-fixer.php .php-cs-fixer-views.php
 
     - name: Run Code Style Check & Build
       run: |
