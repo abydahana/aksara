@@ -159,7 +159,8 @@ class AI extends Core
     private function _rateLimit(): bool
     {
         $cache = service('cache');
-        $key = 'aksara_ai_rate_' . (get_userdata('user_id') ?: service('request')->getIPAddress());
+        // Hash the identifier, IPv6 addresses contain reserved cache characters (:)
+        $key = 'aksara_ai_rate_' . md5((string) (get_userdata('user_id') ?: service('request')->getIPAddress()));
         $attempts = (int) ($cache->get($key) ?: 0);
 
         if ($attempts >= 20) {

@@ -88,6 +88,9 @@ define('ICON_DIMENSION', %ICON_DIMENSION%); // In pixels
 /**
  * Whitelist proxy IP addresses (HAProxy, Nginx, Cloudflare, etc.)
  * Example: ['10.0.1.200' => 'X-Forwarded-For', '192.168.5.0/24' => 'X-Real-IP'] or ['10.0.1.200']
+ * Entries without a header name use X-Forwarded-For. Register every trusted proxy
+ * in the chain (e.g. CDN + load balancer), otherwise the IP address of the first
+ * unregistered proxy is resolved as the client IP address.
  */
 define('PROXY_IP', []);
 
