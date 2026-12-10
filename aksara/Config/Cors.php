@@ -63,7 +63,7 @@ class Cors extends BaseConfig
          *   - ['https://\w+\.example\.com']
          */
         'allowedOriginsPatterns' => [
-            'https://\w+\.youtube\.com'
+            'https://\w+\.youtube\.com',
         ],
 
         /**

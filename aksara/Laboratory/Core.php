@@ -3947,12 +3947,18 @@ abstract class Core extends Controller
                 Validation::$uploadedFiles = [];
 
                 // Data invalid
-                $errors = $this->formValidation->getErrors();
+                $errors = [];
 
-                foreach ($errors as $field => $message) {
-                    // Unset unnecessary field
-                    if (strpos($field, '.') !== false) {
-                        unset($errors[$field]);
+                foreach ($this->formValidation->getErrors() as $field => $message) {
+                    // Map wildcard errors (e.g. "images.0") to their base field so the message
+                    // is not lost. CodeIgniter >= 4.7.7 escapes dots and backslashes inside
+                    // array keys, so split on unescaped dots only and unescape the base field.
+                    $segments = preg_split('/(?<!\\\\)\./', (string) $field, 2);
+                    $field = str_replace(['\\.', '\\\\'], ['.', '\\'], $segments[0]);
+
+                    // Keep the first message of each field only
+                    if (! isset($errors[$field])) {
+                        $errors[$field] = $message;
                     }
                 }
 

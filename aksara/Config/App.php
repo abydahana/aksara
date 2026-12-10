@@ -70,7 +70,8 @@ class App extends BaseConfig
      * 'QUERY_STRING': Uses $_SERVER['QUERY_STRING']
      *    'PATH_INFO': Uses $_SERVER['PATH_INFO']
      *
-     * WARNING: If you set this to 'PATH_INFO', URIs will always be URL-decoded!
+     * WARNING: PATH_INFO is usually URL-decoded by the web server before PHP
+     * receives it. CodeIgniter treats any remaining percent signs as literal.
      */
     public string $uriProtocol = 'REQUEST_URI';
 
@@ -193,9 +194,17 @@ class App extends BaseConfig
      *         '192.168.5.0/24' => 'X-Real-IP',
      *     ]
      *
+     * Since CodeIgniter 4.7.7, the client IP header is read from right to left
+     * and every intermediate proxy must be registered here for the same header
+     * name, otherwise the address of the unregistered proxy is returned.
+     *
+     * The value is taken from the `PROXY_IP` constant and normalized in the
+     * constructor, so a plain list of IP addresses or subnets (or a comma
+     * separated string) is also accepted and mapped to `X-Forwarded-For`.
+     *
      * @var array<string, string>
      */
-    public array $proxyIPs = PROXY_IP;
+    public array $proxyIPs = [];
 
     /**
      * --------------------------------------------------------------------------
@@ -217,10 +226,48 @@ class App extends BaseConfig
 
     public function __construct()
     {
-        parent::__construct();
+        // Normalize before the parent constructor so .env and Registrar
+        // overrides are still applied on top of it
+        $this->proxyIPs = $this->normalizeProxyIPs(PROXY_IP);
 
-        if (is_string(PROXY_IP) && ! empty(PROXY_IP)) {
-            $this->proxyIPs = [PROXY_IP];
+        parent::__construct();
+    }
+
+    /**
+     * Normalize the proxy configuration into the `[ip|subnet => header]` format
+     * required by CodeIgniter. Entries without a header name (a list of IP
+     * addresses or a comma separated string) fall back to `X-Forwarded-For`.
+     *
+     * @return array<string, string>
+     */
+    private function normalizeProxyIPs(mixed $proxies): array
+    {
+        if (is_string($proxies)) {
+            $proxies = explode(',', $proxies);
         }
+
+        if (! is_array($proxies)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($proxies as $key => $value) {
+            if (is_int($key)) {
+                // List format, e.g. ['10.0.1.200', '192.168.5.0/24']
+                $proxy = trim((string) $value);
+                $header = 'X-Forwarded-For';
+            } else {
+                // Map format, e.g. ['10.0.1.200' => 'X-Real-IP']
+                $proxy = trim($key);
+                $header = trim((string) $value) ?: 'X-Forwarded-For';
+            }
+
+            if ('' !== $proxy) {
+                $normalized[$proxy] = $header;
+            }
+        }
+
+        return $normalized;
     }
 }
