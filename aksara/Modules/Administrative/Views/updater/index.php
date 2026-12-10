@@ -64,21 +64,22 @@ if (isset($updater->changelog)) {
             </div>
         </div>
         <hr class="mx--3" />
-        <div class="d-flex align-items-center gap-2">
-            <form action="<?= go_to('update') ?>" method="POST" class="--validate-form">
+        <form action="<?= go_to('update') ?>" method="POST" class="--validate-form">
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Validation message is rendered here, above the action buttons -->
+                    <div data-role="validation-callback"></div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
                 <button type="submit" class="btn btn-primary">
                     <i class="mdi mdi-reload"></i> <?= phrase('Update Now') ?>
                 </button>
-            </form>
-            <a href="<?= go_to('migrate') ?>" class="btn btn-secondary --xhr --confirm" data-confirm="<?= phrase('Are you sure you want to run database migration and seeder?') ?>">
-                <i class="mdi mdi-database-refresh"></i> <?= phrase('Run Migration & Seeder') ?>
-            </a>
-            <?php if (! $changelog): ?>
-                <a href="<?= go_to('upload') ?>" class="btn btn-dark --modal">
-                    <i class="mdi mdi-upload"></i> <?= phrase('Manual Update') ?>
+                <a href="<?= go_to('migrate') ?>" class="btn btn-secondary --xhr --confirm" data-confirm="<?= phrase('Are you sure you want to run database migration and seeder?') ?>">
+                    <i class="mdi mdi-database-refresh"></i> <?= phrase('Run Migration & Seeder') ?>
                 </a>
-            <?php endif; ?>
-        </div>
+            </div>
+        </form>
     <?php else: ?>
         <div class="row">
             <div class="col-lg-7">

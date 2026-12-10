@@ -33,8 +33,6 @@ if (! function_exists('aksara')) {
         static $version = null;
 
         if (null === $version) {
-            $version = '6.3.7';
-
             if (file_exists(ROOTPATH . 'composer.json')) {
                 $composer = json_decode(file_get_contents(ROOTPATH . 'composer.json'));
 
@@ -379,36 +377,13 @@ if (! function_exists('phrase')) {
             return $translated_phrase;
         }
 
-        // 2. File Handling
-        $translation_file = WRITEPATH . 'translations' . DIRECTORY_SEPARATOR . $language . '.json';
-
+        // 2. Load the merged core and module translations once per request
         if (! isset($cached_phrases[$language])) {
-            if (! file_exists($translation_file)) {
-                if (! is_dir(WRITEPATH . 'translations')) {
-                    try {
-                        mkdir(WRITEPATH . 'translations', 0755, true);
-                        file_put_contents($translation_file, json_encode([], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-                    } catch (\Throwable $e) {
-                        log_message('error', '[TRANSLATION] ' . $e->getMessage());
-                    }
-                } elseif (is_writable(WRITEPATH . 'translations')) {
-                    try {
-                        file_put_contents($translation_file, json_encode([], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-                    } catch (\Throwable $e) {
-                        log_message('error', '[TRANSLATION] ' . $e->getMessage());
-                    }
-                }
-                $cached_phrases[$language] = [];
-            } else {
-                try {
-                    $buffer = file_get_contents($translation_file);
-                    $cached_phrases[$language] = (is_json($buffer) ? json_decode($buffer, true) : []);
-                } catch (\Throwable $e) {
-                    $cached_phrases[$language] = [];
-                }
-            }
+            try {
+                $cached_phrases[$language] = load_translations($language);
+            } catch (\Throwable $e) {
+                log_message('error', '[TRANSLATION] ' . $e->getMessage());
 
-            if (! is_array($cached_phrases[$language])) {
                 $cached_phrases[$language] = [];
             }
         }
@@ -421,20 +396,38 @@ if (! function_exists('phrase')) {
                 // Only append new phrase if checking is false
                 $phrases[$phrase] = $phrase;
 
-                // Sort phrases by key
-                ksort($phrases);
+                // Append into the scope file (core or module) that called the phrase
+                $translation_file = translation_file($language, translation_scope_from_trace());
+                $scoped_phrases = [];
 
-                if (file_exists($translation_file) && is_writable($translation_file)) {
-                    // No translation exists
-                    $json_content = json_encode(
-                        $phrases,
-                        JSON_PRETTY_PRINT |
-                        JSON_UNESCAPED_SLASHES |
-                        JSON_UNESCAPED_UNICODE
-                    );
+                if (file_exists($translation_file)) {
+                    $scoped_phrases = json_decode(file_get_contents($translation_file) ?: '[]', true);
+                }
 
-                    // Create new translation file
-                    file_put_contents($translation_file, $json_content, LOCK_EX);
+                // Never overwrite a translation file that cannot be parsed
+                if (is_array($scoped_phrases)) {
+                    $scoped_phrases[$phrase] = $phrase;
+
+                    // Sort phrases by key
+                    ksort($scoped_phrases);
+
+                    if (! is_dir(dirname($translation_file))) {
+                        mkdir(dirname($translation_file), 0755, true);
+                    }
+
+                    if ((! file_exists($translation_file) && is_writable(dirname($translation_file))) || is_writable($translation_file)) {
+                        $json_content = json_encode(
+                            $scoped_phrases,
+                            JSON_PRETTY_PRINT |
+                            JSON_UNESCAPED_SLASHES |
+                            JSON_UNESCAPED_UNICODE
+                        );
+
+                        file_put_contents($translation_file, $json_content, LOCK_EX);
+
+                        // Let other load_translations() callers in this request see the new phrase
+                        clear_translations_cache($language);
+                    }
                 }
             }
 
