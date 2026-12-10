@@ -3752,6 +3752,24 @@ abstract class Core extends Controller
             // Default validation
             $validation = false;
 
+            // Existing row (loaded on demand), so single file fields that already have a value are not required again on update
+            $existing = null;
+
+            $hasExistingFile = function (string $field) use (&$existing): bool {
+                if ('update' != $this->_method || ! $this->_where) {
+                    return false;
+                }
+
+                if (null === $existing) {
+                    $existing = (array) ($this->model->getWhere($this->_table, $this->_where, 1)->rowArray() ?: []);
+                }
+
+                return ! in_array(trim((string) ($existing[$field] ?? '')), ['', '[]', '{}', 'placeholder.png'], true);
+            };
+
+            // Multiple file fields post the files kept in the form as "{field}_label[filename]"
+            $hasKeptFiles = fn (string $field): bool => 'update' == $this->_method && [] !== array_filter(array_keys((array) $this->request->getPost($field . '_label')), 'is_string');
+
             foreach ($serialized as $key => $val) {
                 $type = array_keys($val['type']);
 
@@ -3791,7 +3809,7 @@ abstract class Core extends Controller
                 if (array_intersect(['image'], $type)) {
                     $validation = true;
 
-                    if (in_array('required', $val['validation']) && isset($_FILES[$key]['error']) && 0 === $_FILES[$key]['error']) {
+                    if (in_array('required', $val['validation']) && ((isset($_FILES[$key]['error']) && 0 === $_FILES[$key]['error']) || $hasExistingFile($key))) {
                         $val['validation'] = array_diff($val['validation'], ['required']);
                     }
 
@@ -3802,7 +3820,7 @@ abstract class Core extends Controller
                 } elseif (array_intersect(['images'], $type)) {
                     $validation = true;
 
-                    if (in_array('required', $val['validation']) && isset($_FILES[$key]['error'][0]) && 0 === $_FILES[$key]['error'][0]) {
+                    if (in_array('required', $val['validation']) && ((isset($_FILES[$key]['error'][0]) && 0 === $_FILES[$key]['error'][0]) || $hasKeptFiles($key))) {
                         $val['validation'] = array_diff($val['validation'], ['required']);
                     }
 
@@ -3813,7 +3831,7 @@ abstract class Core extends Controller
                 } elseif (array_intersect(['file', 'files'], $type)) {
                     $validation = true;
 
-                    if (in_array('required', $val['validation']) && ((isset($_FILES[$key]['error']) && 0 === $_FILES[$key]['error']) || (isset($_FILES[$key]['error'][0]) && 0 === $_FILES[$key]['error'][0]))) {
+                    if (in_array('required', $val['validation']) && ((isset($_FILES[$key]['error']) && 0 === $_FILES[$key]['error']) || (isset($_FILES[$key]['error'][0]) && 0 === $_FILES[$key]['error'][0]) || (in_array('files', $type) ? $hasKeptFiles($key) : $hasExistingFile($key)))) {
                         $val['validation'] = array_diff($val['validation'], ['required']);
                     }
 

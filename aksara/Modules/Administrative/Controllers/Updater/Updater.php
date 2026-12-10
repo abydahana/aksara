@@ -241,7 +241,14 @@ class Updater extends Core
                 ]
             );
 
-            return json_decode($response->getBody());
+            $response = json_decode($response->getBody());
+
+            // Never report an update that isn't newer than the local version
+            if (isset($response->server_version) && version_compare((string) $response->server_version, aksara('version'), '<=')) {
+                return false;
+            }
+
+            return $response;
         } catch (Throwable $e) {
             // Safe abstraction
         }

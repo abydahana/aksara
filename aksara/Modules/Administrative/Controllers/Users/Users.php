@@ -107,6 +107,7 @@ class Users extends Core
                 ]
             )
             ->setValidation([
+                'photo' => 'required',
                 'first_name' => 'required|string|max_length[32]',
                 'last_name' => 'string|max_length[32]',
                 'username' => 'required|alpha_numeric|unique[app_users.username.user_id.' . $this->request->getGet('user_id') . ']',
