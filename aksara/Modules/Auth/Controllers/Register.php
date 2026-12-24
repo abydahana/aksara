@@ -204,7 +204,7 @@ class Register extends Core
     private function _sendActivationEmail($params = [])
     {
         // Create token
-        $token = sha1($params['email'] . time());
+        $token = bin2hex(random_bytes(32));
 
         // Insert hashes
         $this->model->insert(

@@ -118,7 +118,7 @@ class Forgot extends Core
         ->row();
 
         if ($query) {
-            $token = sha1($query->username . time());
+            $token = bin2hex(random_bytes(32));
 
             $messaging = new Messaging();
 
@@ -190,6 +190,7 @@ class Forgot extends Core
         $query = $this->model->select('
             app_users.user_id,
             app_users.email,
+            app_users.phone,
             app_users.first_name,
             app_users.last_name,
             app_users.status
