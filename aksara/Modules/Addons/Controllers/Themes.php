@@ -17,12 +17,11 @@
 
 namespace Aksara\Modules\Addons\Controllers;
 
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use Throwable;
 use ZipArchive;
 use Config\Services;
 use Aksara\Laboratory\Core;
+use Aksara\Libraries\PackageScanner;
 
 class Themes extends Core
 {
@@ -392,7 +391,7 @@ class Themes extends Core
                 }
 
                 // Security scan: Check extracted files for malicious PHP code before copying to ROOTPATH . 'themes'
-                if (! $this->_scanPackageSecurity($tmpPath)) {
+                if (! (new PackageScanner())->isSafe($tmpPath)) {
                     $zip->close();
                     $this->_rmdir($tmpPath);
 
@@ -632,45 +631,5 @@ class Themes extends Core
         }
 
         return $zip->extractTo($destination);
-    }
-
-    /**
-     * Scan extracted package files for malicious PHP code and dangerous functions before installation.
-     */
-    private function _scanPackageSecurity(string $tmpPath): bool
-    {
-        if (! is_dir($tmpPath)) {
-            return false;
-        }
-
-        $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($tmpPath, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::LEAVES_ONLY
-        );
-
-        $dangerousPatterns = [
-            '/\b(?:eval|passthru|shell_exec|system|proc_open|popen)\s*\(/i',
-            '/\bassert\s*\(\s*(?:base64_decode|\$_|\$http_)/i',
-            '/\b(?:base64_decode|gzinflate|gzuncompress|str_rot13)\s*\(\s*\$_(?:POST|GET|REQUEST|COOKIE|SERVER)/i',
-            '/\$(?:_POST|_GET|_REQUEST|_COOKIE)\s*\[[^\]]+\]\s*\(\s*\$/i'
-        ];
-
-        foreach ($files as $file) {
-            if ($file->isFile() && 'php' === strtolower($file->getExtension())) {
-                $content = file_get_contents($file->getRealPath());
-
-                if (false === $content) {
-                    return false;
-                }
-
-                foreach ($dangerousPatterns as $pattern) {
-                    if (preg_match($pattern, $content)) {
-                        return false;
-                    }
-                }
-            }
-        }
-
-        return true;
     }
 }
