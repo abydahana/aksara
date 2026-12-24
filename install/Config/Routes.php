@@ -24,6 +24,6 @@ $routes->get('/', 'Install::index');
 $routes->add('/requirement', 'Install::requirement');
 $routes->add('/database', 'Install::database');
 $routes->add('/security', 'Install::security');
-$routes->add('/system', 'Install::system');
+$routes->add('/system', 'Install::configuration');
 $routes->add('/finalizing', 'Install::finalizing');
 $routes->add('/run', 'Install::run');

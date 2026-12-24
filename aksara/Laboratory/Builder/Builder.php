@@ -55,7 +55,7 @@ class Builder
      *
      * This method checks if a specific Twig template exists in the theme directory.
      * If not, it instantiates the relevant Component class, generates the raw HTML/Twig,
-     * and writes it to the file system (Auto-Discovery/Auto-Creation).
+     * and writes it to the filesystem (Auto-Discovery/Auto-Creation).
      */
     public function getComponent(string $theme, string $path, ?string $type = null): string|bool
     {

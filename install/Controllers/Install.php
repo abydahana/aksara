@@ -240,7 +240,7 @@ class Install extends BaseController
         ]);
     }
 
-    public function system()
+    public function configuration()
     {
         // Only ajax request is allowed
         if (! service('request')->isAJAX()) {
